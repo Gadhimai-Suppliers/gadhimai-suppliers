@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gadhimai Suppliers</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f1f5f2;color:#203c2d}
+header{background:#176b45;color:white;padding:15px}header h2{margin:0}header p{margin:5px 0}
+main{padding:12px;max-width:850px;margin:auto}nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+button{border:0;border-radius:8px;padding:11px;background:#176b45;color:white;font-weight:bold;cursor:pointer;margin:3px 0}
+nav button{background:#dcebe1;color:#176b45}nav button.active{background:#176b45;color:white}
+.card{background:white;padding:14px;border-radius:12px;margin:11px 0;box-shadow:0 2px 5px #00000010}
+input,select,textarea{width:100%;padding:11px;margin:6px 0 10px;border:1px solid #ccc;border-radius:8px;background:white;font-size:15px}
+label{font-weight:bold;font-size:14px}small{color:#68786d}.item{padding:11px 2px;border-bottom:1px solid #ddd}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{background:white;padding:13px;border-radius:10px}.stat h2{color:#176b45;margin:7px 0}
+.hidden{display:none!important}.danger{background:#a52a2a}.muted{color:#66756b}.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.notice{padding:10px;background:#fff4d6;border-radius:8px;margin:8px 0}.success{color:#176b45}
+@media(max-width:420px){nav{grid-template-columns:repeat(2,1fr)}.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="loginScreen" style="position:fixed;inset:0;background:#f1f5f2;z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px">
+ <div class="card" style="width:100%;max-width:380px">
+  <h2 style="text-align:center;color:#176b45">🐔 Gadhimai Suppliers</h2>
+  <p style="text-align:center">Owner / Son Login</p>
+  <label>Email</label><input id="loginEmail" type="email" autocomplete="username" placeholder="Email">
+  <label>Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Password">
+  <button style="width:100%" onclick="login()">Login</button><p id="loginMessage"></p>
+ </div>
+</div>
+<header><h2>🐔 Gadhimai Suppliers</h2><p>Poultry Farm Management · One Farm · Four Rooms</p><span id="userInfo"></span><button onclick="logout()" style="float:right;background:white;color:#176b45">Logout</button><div style="clear:both"></div></header>
+<main>
+<nav id="mainNav">
+<button class="active" onclick="openPage('Home',this)">Home</button>
+<button onclick="openPage('Farms',this)">Farm Rooms</button>
+<button onclick="openPage('Broiler',this)">Broiler</button>
+<button onclick="openPage('Layer',this)">Layer & Eggs</button>
+<button onclick="openPage('Feed',this)">Feed Stock</button>
+<button onclick="openPage('Medicines',this)">Medicines</button>
+<button onclick="openPage('Staff',this)">Staff</button>
+<button onclick="openPage('Transport',this)">Transport</button>
+<button onclick="openPage('Customers',this)">Customers</button>
+<button onclick="openPage('Sales',this)">Sales</button>
+<button onclick="openPage('Payments',this)">Payments</button>
+<button onclick="openPage('Reports',this)">Reports</button>
+<button onclick="openPage('Reminders',this)">Reminders</button>
+<button onclick="openPage('Statement',this)">Financial Statement</button>
+</nav>
+<div id="content"><div class="card">Loading application...</div></div>
+</main>
+<script>
+const SUPABASE_URL="https://zmjakfvnaqezobsewlhf.supabase.co";
+const SUPABASE_KEY="sb_publishable_9JbRPbo57NdESJdn3ov3VA_04yqL3lL";
+const supabaseClient=window.supabase ? window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY) : null;
+const $=id=>document.getElementById(id);
+const val=id=>$(id)?$(id).value.trim():"";
+const num=id=>Number(val(id))||0;
+const today=()=>new Date().toISOString().slice(0,10);
+const money=n=>"Rs. "+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const msg=t=>alert(t);
+const setContent=h=>{$("content").innerHTML=h};
+async function rows(table,select="*"){const {data,error}=await supabaseClient.from(table).select(select);if(error)throw error;return data||[]}
+async function insert(table,obj){const {error}=await supabaseClient.from(table).insert([obj]);if(error)throw error}
+async function roomId(name){const {data,error}=await supabaseClient.from("rooms").select("id").eq("room_name",name).single();if(error)throw error;return data.id}
+async function login(){
+  const message=$("loginMessage");
+
+  if(!supabaseClient){
+    if(message) message.textContent="Supabase library did not load. Check internet connection.";
+    return;
+  }
+
+  const email=val("loginEmail");
+  const password=$("loginPassword")?.value || "";
+
+  if(message) message.textContent="Signing in...";
+
+  try{
+    const {error}=await supabaseClient.auth.signInWithPassword({email,password});
+    if(error) throw error;
+    await checkLogin();
+  }catch(e){
+    if(message) message.textContent=e.message;
+    else alert(e.message);
+  }
+}
+async function logout(){await supabaseClient.auth.signOut();$("loginScreen").style.display="flex";$("loginPassword").value="";$("content").innerHTML=""}
+async function checkLogin(){
+  const message=$("loginMessage");
+
+  if(!supabaseClient){
+    if(message) message.textContent="Supabase library did not load. Check internet connection.";
+    return;
+  }
+
+  const {data,error}=await supabaseClient.auth.getSession();
+  if(error) throw error;
+
+  if(!data.session){
+    $("loginScreen").style.display="flex";
+    return;
+  }
+
+  const {data:p,error:pe}=await supabaseClient
+    .from("profiles")
+    .select("full_name,role")
+    .eq("id",data.session.user.id)
+    .single();
+
+  if(pe) throw pe;
+
+  if(!p || !["owner","son"].includes(String(p.role).toLowerCase())){
+    await supabaseClient.auth.signOut();
+    throw new Error("Access denied. Owner or Son account required.");
+  }
+
+  $("loginScreen").style.display="none";
+  $("userInfo").textContent=(p.full_name||"User")+" ("+p.role+")";
+  openPage("Home");
+}
+function openPage(page,button){
+  document.querySelectorAll("#mainNav button")
+    .forEach(b=>b.classList.remove("active"));
+
+  if(button) button.classList.add("active");
+
+  const pages={
+    Home:home,
+    Farms:farms,
+    Broiler:broiler,
+    Layer:layer,
+    Feed:feed,
+    Medicines:medicines,
+    Staff:staff,
+    Transport:transport,
+    Customers:customers,
+    Sales:sales,
+    Payments:payments,
+    Reports:reports,
+    Reminders:reminders,
+    Statement:statement
+  };
+
+  if(pages[page]){
+    pages[page]().catch(e=>{
+      console.error("Page error:",page,e);
+      setContent(
+        '<div class="card notice">Error in '+page+': '+
+        safe(e.message)+'</div>'
+      );
+    });
+  }
+}
+function pageTitle(t){return "<h3>"+t+"</h3>"}
+async function home(){
+
+ setContent(
+  pageTitle("Business Dashboard")+
+  '<div class="stats">'+
+  '<div class="stat"><small>Broiler Batches</small><h2 id="hBatch">...</h2></div>'+
+  '<div class="stat"><small>Customers</small><h2 id="hCust">...</h2></div>'+
+  '<div class="stat"><small>Staff</small><h2 id="hStaff">...</h2></div>'+
+  '<div class="stat"><small>Feed Types</small><h2 id="hFeed">...</h2></div>'+
+  '</div>'
+ );
+
+ const tables=[
+  ["broiler_batches","hBatch"],
+  ["customers","hCust"],
+  ["staff","hStaff"],
+  ["feed_types","hFeed"]
+ ];
+
+ for(const [table,id] of tables){
+
+  const {count,error}=await supabaseClient
+   .from(table)
+   .select("*",{count:"exact",head:true});
+
+  if(error) throw error;
+
+  const el=$(id);
+
+  if(el){
+   el.textContent=count ?? 0;
+  }
+ }
+}
+
+async function broiler(){
+
+  setContent(pageTitle("Broiler Management")+`
+    <div class="card">
+      <h3>Register New Batch</h3>
+      <label>Room</label>
+      <select id="bRoom">
+        <option>Broiler Room 1</option>
+        <option>Broiler Room 2</option>
+        <option>Broiler Room 3</option>
+      </select>
+      <label>Batch Number</label>
+      <input id="bCode">
+      <label>Chicks</label>
+      <input id="bQty" type="number" min="1">
+      <label>Arrival Date</label>
+      <input id="bDate" type="date" value="${today()}">
+      <label>Purchase Cost (Rs.)</label>
+      <input id="bCost" type="number" min="0">
+      <button onclick="saveBatch()">Save Batch</button>
+    </div>
+
+    <div class="card">
+      <h3>Daily Broiler Record</h3>
+      <label>Batch</label>
+      <select id="bDailyBatch"></select>
+      <label>Date</label>
+      <input id="bDailyDate" type="date" value="${today()}">
+      <label>Mortality</label>
+      <input id="bMortality" type="number" min="0" value="0">
+      <label>Feed Used (KG)</label>
+      <input id="bFeed" type="number" min="0">
+      <label>Water Notes</label>
+      <input id="bWater">
+      <label>Other Notes</label>
+      <input id="bNotes">
+      <button onclick="saveBroilerDaily()">Save Daily Record</button>
+    </div>
+
+    <div class="card">
+      <h3>Batch Records & 45-Day Tracking</h3>
+      <div id="bList">Loading...</div>
+    </div>
+
+    <div class="card">
+      <h3>Daily History</h3>
+      <div id="bHistory">Loading...</div>
+    </div>
+  `);
+
+  const batchSelect=$("bDailyBatch");
+  const batchList=$("bList");
+  const historyList=$("bHistory");
+
+  if(!batchSelect || !batchList || !historyList){
+    throw new Error("Broiler page HTML elements are missing.");
+  }
+
+  const d=await rows(
+    "broiler_batches",
+    "id,batch_code,chick_quantity,purchase_date,expected_sale_date,purchase_cost,status,rooms(room_name)"
+  );
+
+  batchSelect.innerHTML=
+    '<option value="">Select batch</option>'+
+    d.map(x=>
+      '<option value="'+x.id+'">'+
+      safe(x.batch_code)+' · '+safe(x.rooms?.room_name)+
+      '</option>'
+    ).join("");
+
+  batchList.innerHTML=d.map(x=>{
+    const age=Math.max(0,Math.floor(
+      (Date.now()-new Date(x.purchase_date+"T00:00:00"))/86400000
+    ));
+
+    return '<div class="item"><b>'+safe(x.batch_code)+'</b>'+
+      '<p>'+safe(x.rooms?.room_name)+' · '+x.chick_quantity+' chicks</p>'+
+      '<p>Arrival '+x.purchase_date+' · Age '+age+
+      ' days · Expected sale '+(x.expected_sale_date||"—")+'</p>'+
+      '<p>Purchase cost '+money(x.purchase_cost)+'</p></div>';
+  }).join("") || "No batches yet.";
+
+  const h=await rows(
+    "broiler_daily_records",
+    "record_date,mortality,feed_used,water_notes,notes,broiler_batches(batch_code)"
+  );
+
+  historyList.innerHTML=h.map(x=>
+    '<div class="item"><b>'+
+    safe(x.broiler_daily_records?.batch_code || x.broiler_batches?.batch_code)+
+    '</b><p>'+x.record_date+' · Mortality '+x.mortality+
+    ' · Feed '+x.feed_used+' KG</p><p>'+
+    safe(x.water_notes)+' '+safe(x.notes)+'</p></div>'
+  ).join("") || "No daily records.";
+}
+async function saveBatch(){try{const q=num("bQty"),date=val("bDate"),cost=num("bCost"),code=val("bCode");if(!code||q<1||!date||cost<0)throw Error("Enter valid batch details.");const rid=await roomId(val("bRoom"));const dt=new Date(date+"T00:00:00");dt.setDate(dt.getDate()+45);await insert("broiler_batches",{room_id:rid,batch_code:code,chick_quantity:q,purchase_date:date,expected_sale_date:dt.toISOString().slice(0,10),purchase_cost:cost,status:"active"});msg("Batch saved.");broiler()}catch(e){msg(e.message)}}
+async function saveBroilerDaily(){try{const batch=val("bDailyBatch"),date=val("bDailyDate"),mort=num("bMortality"),feedq=num("bFeed");if(!batch||!date||mort<0||feedq<0)throw Error("Enter valid daily details.");await insert("broiler_daily_records",{batch_id:batch,record_date:date,mortality:mort,feed_used:feedq,water_notes:val("bWater"),notes:val("bNotes")});msg("Daily record saved.");broiler()}catch(e){msg(e.message)}}
+async function layer(){setContent(pageTitle("Layer Room & Egg Management")+`
+<div class="card"><h3>Purchase Layer Chickens</h3><label>Supplier</label><input id="lSupplier"><label>Quantity (KG)</label><input id="lKg" type="number"><label>Number of Birds</label><input id="lBirds" type="number"><label>Price per KG</label><input id="lRate" type="number"><label>Date</label><input id="lDate" type="date" value="${today()}"><button onclick="saveLayerPurchase()">Save Purchase</button></div>
+<div class="card"><h3>Daily Egg Production</h3><label>Eggs Collected</label><input id="eCollected" type="number"><label>Damaged Eggs</label><input id="eDamaged" type="number" value="0"><label>Date</label><input id="eDate" type="date" value="${today()}"><button onclick="saveEggProduction()">Save Production</button></div>
+<div class="card"><h3>Egg Distribution</h3><label>Given To</label><select id="eTo"><option>Owner's House</option><option>Staff</option></select><label>Staff Name (if staff)</label><input id="eStaff"><label>Quantity</label><input id="eDistQty" type="number"><label>Date</label><input id="eDistDate" type="date" value="${today()}"><label>Reason</label><input id="eReason"><button onclick="saveEggDistribution()">Save Distribution</button></div>
+<div class="card"><h3>Egg Sale</h3><label>Customer</label><input id="eCustomer"><label>Quantity</label><input id="eSaleQty" type="number"><label>Price per Egg</label><input id="eSaleRate" type="number"><label>Date</label><input id="eSaleDate" type="date" value="${today()}"><button onclick="saveEggSale()">Save Egg Sale</button></div>
+<div class="card"><h3>Layer Expenses</h3><label>Category</label><select id="lCat"><option>Electricity</option><option>Labour</option><option>Transportation</option><option>Equipment</option><option>Other</option></select><label>Description</label><input id="lDesc"><label>Amount</label><input id="lAmount" type="number"><label>Payment Method</label><select id="lMethod">${methods()}</select><label>Date</label><input id="lExpDate" type="date" value="${today()}"><button onclick="saveLayerExpense()">Save Expense</button></div>
+<div class="card"><h3>Layer Records & Available Egg Stock</h3><div id="lRecords">Loading...</div></div>`);await loadLayer()}
+async function loadLayer(){const [p,e,d,s,x]=await Promise.all([rows("layer_batches","*"),rows("egg_production","*"),rows("egg_distributions","*"),rows("egg_sales","*"),rows("expenses","*")]);const good=e.reduce((a,r)=>a+Number(r.eggs_produced||0)-Number(r.damaged_eggs||0),0),dist=d.reduce((a,r)=>a+Number(r.quantity||0),0),sold=s.reduce((a,r)=>a+Number(r.quantity||0),0),stock=good-dist-sold;
+$("lRecords").innerHTML='<div class="notice"><b>Available good egg stock: '+stock+'</b><br>Good eggs '+good+' · Distributed '+dist+' · Sold '+sold+'</div><h4>Purchases</h4>'+p.map(r=>'<div class="item">'+r.purchase_date+' · '+r.quantity+' birds · '+r.quantity_kg+' KG · '+money(r.purchase_cost)+'</div>').join("")+'<h4>Production</h4>'+e.map(r=>'<div class="item">'+r.record_date+' · Collected '+r.eggs_produced+' · Damaged '+r.damaged_eggs+'</div>').join("")+'<h4>Distributions</h4>'+d.map(r=>'<div class="item">'+r.distribution_date+' · '+safe(r.given_to)+' · '+r.quantity+'</div>').join("")+'<h4>Egg Sales</h4>'+s.map(r=>'<div class="item">'+r.sale_date+' · '+safe(r.customer_name)+' · '+r.quantity+' × '+money(r.price_per_egg)+' = '+money(r.total_amount)+'</div>').join("")+'<h4>Layer Expenses</h4>'+x.filter(r=>r.room_id).map(r=>'<div class="item">'+r.expense_date+' · '+safe(r.expense_category)+' · '+money(r.amount)+'</div>').join("")}
+async function saveLayerPurchase(){try{const kg=num("lKg"),birds=num("lBirds"),rate=num("lRate"),date=val("lDate");if(kg<=0||birds<=0||rate<0||!date)throw Error("Enter valid purchase details.");await insert("layer_batches",{room_id:await roomId("Layer Room"),quantity:birds,purchase_date:date,purchase_cost:kg*rate,supplier_name:val("lSupplier"),quantity_kg:kg,price_per_kg:rate});msg("Layer purchase saved.");layer()}catch(e){msg(e.message)}}
+async function saveEggProduction(){try{const a=num("eCollected"),b=num("eDamaged"),date=val("eDate");if(a<=0||b<0||b>a||!date)throw Error("Enter valid production.");await insert("egg_production",{room_id:await roomId("Layer Room"),record_date:date,eggs_produced:a,damaged_eggs:b});msg("Production saved.");layer()}catch(e){msg(e.message)}}
+async function saveEggDistribution(){try{const q=num("eDistQty"),date=val("eDistDate");if(q<=0||!date)throw Error("Enter valid distribution.");const [ep,ds,ss]=await Promise.all([rows("egg_production","eggs_produced,damaged_eggs"),rows("egg_distributions","quantity"),rows("egg_sales","quantity")]);const stock=ep.reduce((a,r)=>a+r.eggs_produced-r.damaged_eggs,0)-ds.reduce((a,r)=>a+r.quantity,0)-ss.reduce((a,r)=>a+r.quantity,0);if(q>stock)throw Error("Not enough egg stock. Available: "+stock);await insert("egg_distributions",{given_to:val("eTo"),quantity:q,distribution_date:date,reason:val("eReason"),staff_name:val("eStaff")});msg("Distribution saved.");layer()}catch(e){msg(e.message)}}
+async function saveEggSale(){try{const q=num("eSaleQty"),rate=num("eSaleRate"),date=val("eSaleDate"),customer=val("eCustomer");if(!customer||q<=0||rate<0||!date)throw Error("Enter valid egg sale.");const [ep,ds,ss]=await Promise.all([rows("egg_production","eggs_produced,damaged_eggs"),rows("egg_distributions","quantity"),rows("egg_sales","quantity")]);const stock=ep.reduce((a,r)=>a+r.eggs_produced-r.damaged_eggs,0)-ds.reduce((a,r)=>a+r.quantity,0)-ss.reduce((a,r)=>a+r.quantity,0);if(q>stock)throw Error("Not enough egg stock. Available: "+stock);await insert("egg_sales",{customer_name:customer,quantity:q,price_per_egg:rate,total_amount:q*rate,sale_date:date});msg("Egg sale saved.");layer()}catch(e){msg(e.message)}}
+async function saveLayerExpense(){try{const amount=num("lAmount"),date=val("lExpDate");if(amount<=0||!date)throw Error("Enter valid expense.");await insert("expenses",{room_id:await roomId("Layer Room"),expense_category:val("lCat"),description:val("lDesc"),amount,expense_date:date,payment_method:val("lMethod")});msg("Expense saved.");layer()}catch(e){msg(e.message)}}
+function methods(){return '<option>Cash</option><option>Bank</option><option>eSewa</option><option>Siddhartha BankSmart</option>'}
+async function feed(){
+
+  const [types,purchases,usage,rooms]=await Promise.all([
+    rows("feed_types","id,feed_name"),
+    rows("feed_purchases","*,feed_types(feed_name)"),
+    rows("feed_usage","*,feed_types(feed_name),rooms(room_name)"),
+    rows("rooms","id,room_name")
+  ]);
+
+  const stock={};
+
+  types.forEach(t=>stock[t.id]=0);
+
+  purchases.forEach(p=>{
+    stock[p.feed_type_id]=(stock[p.feed_type_id]||0)+Number(p.quantity)*50;
+  });
+
+  usage.forEach(u=>{
+    stock[u.feed_type_id]=(stock[u.feed_type_id]||0)-Number(u.quantity);
+  });
+
+  setContent(pageTitle("Feed Stock & Usage")+`
+
+    <div class="card">
+      <h3>Purchase Feed</h3>
+      <label>Feed Type</label>
+      <select id="fType">
+        ${types.map(t=>'<option value="'+t.id+'">'+safe(t.feed_name)+'</option>').join("")}
+      </select>
+      <label>Quantity (Bags)</label>
+      <input id="fBags" type="number">
+      <label>Price per Bag</label>
+      <input id="fPrice" type="number">
+      <label>Supplier</label>
+      <input id="fSupplier">
+      <label>Date</label>
+      <input id="fDate" type="date" value="${today()}">
+      <label>Payment Method</label>
+      <select id="fMethod">${methods()}</select>
+      <button onclick="saveFeedPurchase()">Save Purchase</button>
+    </div>
+
+    <div class="card">
+      <h3>Daily Feed Usage</h3>
+      <label>Room</label>
+      <select id="fRoom">
+        ${rooms.map(r=>'<option value="'+r.id+'">'+safe(r.room_name)+'</option>').join("")}
+      </select>
+      <label>Feed Type</label>
+      <select id="fuType">
+        ${types.map(t=>'<option value="'+t.id+'">'+safe(t.feed_name)+'</option>').join("")}
+      </select>
+      <label>Quantity (KG)</label>
+      <input id="fuQty" type="number">
+      <label>Expense Amount (Rs.)</label>
+      <input id="fuAmount" type="number">
+      <label>Date</label>
+      <input id="fuDate" type="date" value="${today()}">
+      <button onclick="saveFeedUsage()">Save Usage</button>
+    </div>
+
+    <div class="card">
+      <h3>Available Feed Stock (estimated at 50 KG per bag)</h3>
+      ${types.map(t=>'<p><b>'+safe(t.feed_name)+':</b> '+(stock[t.id]||0).toFixed(2)+' KG</p>').join("")}
+    </div>
+
+    <div class="card">
+      <h3>Purchase History</h3>
+      ${purchases.map(p=>'<div class="item">'+p.purchase_date+' · '+safe(p.feed_types?.feed_name)+' · '+p.quantity+' bags · '+money(p.quantity*p.unit_price)+' · '+safe(p.payment_method)+'</div>').join("")||"No purchases."}
+    </div>
+
+    <div class="card">
+      <h3>Usage History</h3>
+      ${usage.map(u=>'<div class="item">'+u.usage_date+' · '+safe(u.rooms?.room_name)+' · '+safe(u.feed_types?.feed_name)+' · '+u.quantity+' KG · '+money(u.amount)+'</div>').join("")||"No usage."}
+    </div>
+  `);
+}
+async function saveFeedPurchase(){try{const q=num("fBags"),price=num("fPrice"),date=val("fDate");if(q<=0||price<0||!date)throw Error("Enter valid feed purchase.");await insert("feed_purchases",{feed_type_id:val("fType"),quantity:q,unit_price:price,purchase_date:date,supplier:val("fSupplier"),payment_method:val("fMethod")});msg("Feed purchase saved.");feed()}catch(e){msg(e.message)}}
+async function saveFeedUsage(){try{const q=num("fuQty"),amount=num("fuAmount"),date=val("fuDate");if(q<=0||amount<0||!date)throw Error("Enter valid usage.");await insert("feed_usage",{feed_type_id:val("fuType"),room_id:await roomId(val("fRoom")),quantity:q,amount,usage_date:date});msg("Feed usage saved.");feed()}catch(e){msg(e.message)}}
+async function medicines(){const [m,p,u,rm]=await Promise.all([rows("medicines","*"),rows("medicine_purchases","*,medicines(medicine_name,unit)"),rows("medicine_usage","*,medicines(medicine_name,unit),rooms(room_name)"),rows("rooms","room_name")]);const stock={};m.forEach(x=>stock[x.id]=0);p.forEach(x=>stock[x.medicine_id]=(stock[x.medicine_id]||0)+Number(x.quantity));u.forEach(x=>stock[x.medicine_id]=(stock[x.medicine_id]||0)-Number(x.quantity));
+setContent(pageTitle("Medicines & Vaccines")+`<div class="card"><h3>Purchase Medicine</h3><label>Name</label><input id="mName"><label>Category</label><select id="mCat"><option>Medicine</option><option>Vaccine</option><option>Vitamin</option><option>Disinfectant</option><option>Other</option></select><label>Unit</label><select id="mUnit"><option>Bottle</option><option>Vial</option><option>Packet</option><option>KG</option><option>Litre</option></select><label>Quantity</label><input id="mQty" type="number"><label>Total Cost</label><input id="mCost" type="number"><label>Minimum Stock Alert</label><input id="mMin" type="number" value="0"><label>Supplier</label><input id="mSupplier"><label>Date</label><input id="mDate" type="date" value="${today()}"><label>Payment Method</label><select id="mMethod">${methods()}</select><button onclick="saveMedicinePurchase()">Save Purchase</button></div>
+<div class="card"><h3>Medicine Usage</h3><label>Medicine</label><select id="muMedicine">${m.map(x=>'<option value="'+x.id+'">'+safe(x.medicine_name)+'</option>').join("")}</select><label>Room</label><select id="muRoom">${rm.map(x=>'<option>'+safe(x.room_name)+'</option>').join("")}</select><label>Quantity</label><input id="muQty" type="number"><label>Date</label><input id="muDate" type="date" value="${today()}"><label>Notes</label><input id="muNotes"><button onclick="saveMedicineUsage()">Save Usage</button></div>
+<div class="card"><h3>Stock</h3>${m.map(x=>'<div class="item"><b>'+safe(x.medicine_name)+'</b> ('+safe(x.unit)+') · '+(stock[x.id]||0)+' available'+((stock[x.id]||0)<=Number(x.minimum_stock||0)?' <b class="notice">LOW STOCK</b>':'')+'</div>').join("")||"No medicines recorded."}</div>
+<div class="card"><h3>Purchase History</h3>${p.map(x=>'<div class="item">'+x.purchase_date+' · '+safe(x.medicines?.medicine_name)+' · '+x.quantity+' · '+money(x.total_cost)+'</div>').join("")}</div>
+<div class="card"><h3>Usage History</h3>${u.map(x=>'<div class="item">'+x.usage_date+' · '+safe(x.medicines?.medicine_name)+' · '+safe(x.rooms?.room_name)+' · '+x.quantity+'</div>').join("")}</div>`)}
+async function saveMedicinePurchase(){try{const name=val("mName"),q=num("mQty"),cost=num("mCost"),date=val("mDate");if(!name||q<=0||cost<0||!date)throw Error("Enter valid purchase.");let {data,error}=await supabaseClient.from("medicines").select("id").eq("medicine_name",name).maybeSingle();if(error)throw error;let id;if(data)id=data.id;else{const r=await supabaseClient.from("medicines").insert([{medicine_name:name,unit:val("mUnit"),minimum_stock:num("mMin"),category:val("mCat")}]).select("id").single();if(r.error)throw r.error;id=r.data.id}await insert("medicine_purchases",{medicine_id:id,quantity:q,total_cost:cost,purchase_date:date,supplier:val("mSupplier"),payment_method:val("mMethod")});msg("Medicine purchase saved.");medicines()}catch(e){msg(e.message)}}
+async function saveMedicineUsage(){try{const q=num("muQty"),id=val("muMedicine"),date=val("muDate");if(!id||q<=0||!date)throw Error("Enter valid usage.");const [p,u]=await Promise.all([rows("medicine_purchases","medicine_id,quantity"),rows("medicine_usage","medicine_id,quantity")]);const have=p.filter(x=>x.medicine_id===id).reduce((a,x)=>a+Number(x.quantity),0)-u.filter(x=>x.medicine_id===id).reduce((a,x)=>a+Number(x.quantity),0);if(q>have)throw Error("Insufficient stock. Available: "+have);await insert("medicine_usage",{medicine_id:id,room_id:await roomId(val("muRoom")),quantity:q,usage_date:date,notes:val("muNotes")});msg("Usage saved.");medicines()}catch(e){msg(e.message)}}
+async function staff(){const [s,a,adv,pay]=await Promise.all([rows("staff","*"),rows("attendance","*,staff(staff_name)"),rows("staff_advances","*,staff(staff_name)"),rows("salary_payments","*,staff(staff_name)")]);const options=s.map(x=>'<option value="'+x.id+'">'+safe(x.staff_name)+'</option>').join("");
+setContent(pageTitle("Staff Management")+`<div class="card"><h3>Register Staff</h3><label>Full Name</label><input id="sName"><label>Phone</label><input id="sPhone"><label>Joining Date</label><input id="sJoin" type="date" value="${today()}"><label>Position</label><input id="sJob"><label>Monthly Salary</label><input id="sSalary" type="number"><button onclick="saveStaff()">Register Staff</button></div>
+<div class="card"><h3>Attendance</h3><label>Staff</label><select id="aStaff">${options}</select><label>Date</label><input id="aDate" type="date" value="${today()}"><label>Status</label><select id="aStatus"><option>Present</option><option>Absent</option><option>Half Day</option><option>Leave</option></select><button onclick="saveAttendance()">Save Attendance</button></div>
+<div class="card"><h3>Salary Advance</h3><label>Staff</label><select id="advStaff">${options}</select><label>Amount</label><input id="advAmount" type="number"><label>Date</label><input id="advDate" type="date" value="${today()}"><label>Payment Method</label><select id="advMethod">${methods()}</select><label>Notes</label><input id="advNotes"><button onclick="saveAdvance()">Save Advance</button></div>
+<div class="card"><h3>Pay Salary</h3><label>Staff</label><select id="payStaff">${options}</select><label>Salary Month (YYYY-MM)</label><input id="payMonth" type="month" value="${today().slice(0,7)}"><label>Amount Paid</label><input id="payAmount" type="number"><label>Payment Date</label><input id="payDate" type="date" value="${today()}"><label>Method</label><select id="payMethod">${methods()}</select><button onclick="saveSalary()">Record Salary Payment</button></div>
+<div class="card"><h3>Staff List</h3>${s.map(x=>'<div class="item"><b>'+safe(x.staff_name)+'</b> · '+safe(x.job_title)+'<p>'+safe(x.phone)+' · Joined '+x.joining_date+' · Monthly '+money(x.monthly_salary)+'</p></div>').join("")||"No staff."}</div>
+<div class="card"><h3>Attendance History</h3>${a.map(x=>'<div class="item">'+x.attendance_date+' · '+safe(x.staff?.staff_name)+' · '+safe(x.status)+'</div>').join("")}</div>
+<div class="card"><h3>Advances & Salary Payments</h3>${adv.map(x=>'<div class="item">Advance '+x.advance_date+' · '+safe(x.staff?.staff_name)+' · '+money(x.amount)+'</div>').join("")}${pay.map(x=>'<div class="item">Salary '+x.payment_date+' · '+safe(x.staff?.staff_name)+' · '+money(x.amount)+' · '+safe(x.notes)+'</div>').join("")}</div>`)}
+async function saveStaff(){try{const n=val("sName"),date=val("sJoin"),salary=num("sSalary");if(!n||!date||salary<0)throw Error("Enter valid staff details.");await insert("staff",{staff_name:n,phone:val("sPhone"),job_title:val("sJob"),monthly_salary:salary,joining_date:date});msg("Staff registered.");staff()}catch(e){msg(e.message)}}
+async function saveAttendance(){try{if(!val("aStaff")||!val("aDate"))throw Error("Select staff and date.");await insert("attendance",{staff_id:val("aStaff"),attendance_date:val("aDate"),status:val("aStatus")});msg("Attendance saved.");staff()}catch(e){msg(e.message)}}
+async function saveAdvance(){try{const amount=num("advAmount");if(!val("advStaff")||amount<=0||!val("advDate"))throw Error("Enter valid advance.");await insert("staff_advances",{staff_id:val("advStaff"),amount,advance_date:val("advDate"),payment_method:val("advMethod"),notes:val("advNotes")});msg("Advance saved.");staff()}catch(e){msg(e.message)}}
+async function saveSalary(){try{const amount=num("payAmount"),month=val("payMonth");if(!val("payStaff")||amount<=0||!month||!val("payDate"))throw Error("Enter valid salary payment.");await insert("salary_payments",{staff_id:val("payStaff"),amount,payment_date:val("payDate"),payment_method:val("payMethod"),notes:"Salary month: "+month});msg("Salary payment recorded.");staff()}catch(e){msg(e.message)}}
+async function transport(){const [v,r]=await Promise.all([rows("vehicles","*"),rows("transport_records","*,vehicles(registration_number,vehicle_name)")]);setContent(pageTitle("Transport & Vehicle")+`<div class="card"><h3>Register Vehicle</h3><label>Vehicle Name</label><input id="vName"><label>Registration Number</label><input id="vReg"><label>Vehicle Type</label><input id="vType"><label>Driver Name</label><input id="vDriver"><button onclick="saveVehicle()">Save Vehicle</button></div>
+<div class="card"><h3>Transport Expense</h3><label>Vehicle</label><select id="trVehicle">${v.map(x=>'<option value="'+x.id+'">'+safe(x.registration_number)+' · '+safe(x.vehicle_name)+'</option>').join("")}</select><label>Expense Type</label><select id="trType"><option>Fuel</option><option>Maintenance</option><option>Driver Salary</option><option>Other</option></select><label>Amount</label><input id="trAmount" type="number"><label>Quantity / Details (optional)</label><input id="trQty" type="number"><label>Date</label><input id="trDate" type="date" value="${today()}"><label>Payment Method</label><select id="trMethod">${methods()}</select><label>Notes</label><input id="trNotes"><button onclick="saveTransport()">Save Expense</button></div>
+<div class="card"><h3>Vehicles</h3>${v.map(x=>'<div class="item">'+safe(x.registration_number)+' · '+safe(x.vehicle_name)+' · Driver '+safe(x.driver_name)+'</div>').join("")}</div><div class="card"><h3>Expense History</h3>${r.map(x=>'<div class="item">'+x.record_date+' · '+safe(x.vehicles?.registration_number)+' · '+safe(x.record_type)+' · '+money(x.amount)+' · '+safe(x.payment_method)+'</div>').join("")}</div>`)}
+async function saveVehicle(){try{if(!val("vReg"))throw Error("Enter registration number.");await insert("vehicles",{vehicle_name:val("vName"),registration_number:val("vReg"),vehicle_type:val("vType"),driver_name:val("vDriver")});msg("Vehicle saved.");transport()}catch(e){msg(e.message)}}
+async function saveTransport(){try{const amount=num("trAmount");if(!val("trVehicle")||amount<0||!val("trDate"))throw Error("Enter valid transport record.");await insert("transport_records",{vehicle_id:val("trVehicle"),record_date:val("trDate"),record_type:val("trType"),amount,quantity:num("trQty"),payment_method:val("trMethod"),notes:val("trNotes")});msg("Transport record saved.");transport()}catch(e){msg(e.message)}}
+async function customers(){const [c,s,p]=await Promise.all([rows("customers","*"),rows("sales","id,customer_id,total_amount"),rows("payments","customer_id,amount")]);setContent(pageTitle("Customers")+`<div class="card"><h3>Register Customer</h3><label>Name</label><input id="cName"><label>Phone</label><input id="cPhone"><label>Address</label><input id="cAddress"><label>Customer Type</label><select id="cType"><option>Regular</option><option>Wholesale</option><option>Retail</option><option>Other</option></select><button onclick="saveCustomer()">Save Customer</button></div><div class="card"><h3>Customer List & Outstanding</h3>${c.map(x=>{const sold=s.filter(y=>y.customer_id===x.id).reduce((a,y)=>a+Number(y.total_amount||0),0),paid=p.filter(y=>y.customer_id===x.id).reduce((a,y)=>a+Number(y.amount||0),0);return '<div class="item"><b>'+safe(x.customer_name)+'</b><p>'+safe(x.phone)+' · '+safe(x.address)+'</p><p>Sales '+money(sold)+' · Payments '+money(paid)+' · Outstanding '+money(sold-paid)+'</p></div>'}).join("")||"No customers."}</div>`)}
+async function saveCustomer(){try{const n=val("cName");if(!n)throw Error("Enter customer name.");await insert("customers",{customer_name:n,phone:val("cPhone"),address:val("cAddress"),customer_type:val("cType")});msg("Customer saved.");customers()}catch(e){msg(e.message)}}
+async function sales(){const [c,r]=await Promise.all([rows("customers","id,customer_name"),rows("rooms","room_name")]);setContent(pageTitle("Sales & Billing")+`<div class="card"><h3>New Sale</h3><label>Customer</label><select id="saleCustomer">${c.map(x=>'<option value="'+x.id+'">'+safe(x.customer_name)+'</option>').join("")}</select><label>Product Type</label><select id="saleProduct" onchange="saleUnitChanged()"><option>Broiler Chicken</option><option>Layer Chicken</option><option>Other</option></select><label>Room (optional)</label><select id="saleRoom"><option value="">Not specified</option>${r.map(x=>'<option>'+safe(x.room_name)+'</option>').join("")}</select><label id="saleQtyLabel">Total Weight (KG)</label><input id="saleQty" type="number" min="0.01"><label id="saleBirdLabel">Birds Sold (broiler only)</label><input id="saleBirds" type="number" min="0"><label>Rate per unit</label><input id="saleRate" type="number" min="0"><p id="saleCalc">Total: Rs. 0</p><label>Payment Status</label><select id="saleStatus" onchange="saleStatusChanged()"><option>Credit</option><option>Paid</option><option>Partial</option></select><label>Paid Now</label><input id="salePaid" type="number" value="0"><label>Payment Method</label><select id="saleMethod">${methods()}</select><label>Date</label><input id="saleDate" type="date" value="${today()}"><label>Notes</label><input id="saleNotes"><button onclick="saveSale()">Save Sale</button></div><div class="card"><h3>Recent Sales</h3><div id="salesList">Loading...</div></div>`);
+ $("saleQty").addEventListener("input",saleCalc);$("saleRate").addEventListener("input",saleCalc);saleUnitChanged();await loadSales()}
+function saleUnitChanged(){const product=val("saleProduct");$("saleQtyLabel").textContent=product==="Layer Chicken"?"Number of Chickens (Pieces)":"Total Weight (KG)";$("saleBirdLabel").style.display=product==="Broiler Chicken"?"block":"none";$("saleBirds").style.display=product==="Broiler Chicken"?"block":"none";saleCalc()}
+function saleCalc(){if($("saleCalc"))$("saleCalc").textContent="Total: "+money(num("saleQty")*num("saleRate"))}
+function saleStatusChanged(){const total=num("saleQty")*num("saleRate");if(val("saleStatus")==="Paid")$("salePaid").value=total;if(val("saleStatus")==="Credit")$("salePaid").value=0}
+async function saveSale(){try{const cid=val("saleCustomer"),product=val("saleProduct"),qty=num("saleQty"),rate=num("saleRate"),paid=num("salePaid"),date=val("saleDate"),total=qty*rate;if(!cid||qty<=0||rate<0||!date||paid<0||paid>total)throw Error("Check sale quantity, rate, date and paid amount.");if(val("saleStatus")==="Paid"&&paid!==total)throw Error("For Paid sale, Paid Now must equal total.");if(val("saleStatus")==="Credit"&&paid!==0)throw Error("For Credit sale, Paid Now must be zero.");let rid=null;if(val("saleRoom"))rid=await roomId(val("saleRoom"));const {data,error}=await supabaseClient.from("sales").insert([{customer_id:cid,sale_date:date,total_amount:total,notes:val("saleNotes"),order_status:val("saleStatus")}]).select("id").single();if(error)throw error;const unit=product==="Layer Chicken"?"piece":"KG";const {error:ie}=await supabaseClient.from("sale_items").insert([{sale_id:data.id,product_type:product,room_id:rid,quantity:qty,unit,unit_price:rate,line_total:total,birds_sold:product==="Broiler Chicken"?Math.round(num("saleBirds")):null}]);if(ie)throw ie;if(paid>0)await insert("payments",{customer_id:cid,sale_id:data.id,amount:paid,payment_method:val("saleMethod"),payment_date:date,notes:"Payment received with sale"});msg("Sale saved.");sales()}catch(e){msg(e.message)}}
+async function loadSales(){
+
+  const list=$("salesList");
+
+  if(!list){
+    throw new Error("Sales list element is missing. Open the Sales page first.");
+  }
+
+  const [s,p]=await Promise.all([
+    rows("sales","*,customers(customer_name),sale_items(product_type,quantity,unit,unit_price,birds_sold)"),
+    rows("payments","sale_id,amount")
+  ]);
+
+  list.innerHTML=s
+    .slice()
+    .sort((a,b)=>String(b.sale_date).localeCompare(String(a.sale_date)))
+    .map(x=>{
+
+      const paid=p
+        .filter(y=>y.sale_id===x.id)
+        .reduce((a,y)=>a+Number(y.amount||0),0);
+
+      const item=Array.isArray(x.sale_items)?x.sale_items[0]:null;
+
+      return '<div class="item">'+
+        '<b>'+safe(x.customers?.customer_name)+'</b>'+
+        '<p>'+x.sale_date+' · '+safe(item?.product_type)+
+        ' · '+(item?.quantity||0)+' '+safe(item?.unit)+'</p>'+
+        '<p>Total '+money(x.total_amount)+
+        ' · Paid '+money(paid)+
+        ' · Due '+money(Number(x.total_amount)-paid)+'</p>'+
+        '</div>';
+
+    }).join("") || "No sales yet.";
+}
+async function farms(){
+  const d=await rows("rooms","room_name,room_type");
+
+  setContent(
+    pageTitle("Gadhimai Farm")+
+    '<div class="card">'+
+    '<b>Total Farms:</b> 1<br>'+
+    '<b>Total Rooms:</b> 4<br>'+
+    '<b>Broiler Rooms:</b> 3<br>'+
+    '<b>Layer Rooms:</b> 1'+
+    '</div>'+
+    d.map(r=>
+      '<div class="card"><b>'+
+      safe(r.room_name)+
+      '</b><p>Type: '+
+      safe(r.room_type)+
+      '</p></div>'
+    ).join("")
+  );
+}
+async function payments(){const [c,s,p,o]=await Promise.all([rows("customers","id,customer_name"),rows("sales","id,customer_id,sale_date,total_amount"),rows("payments","*,customers(customer_name)"),rows("opening_balances","*")]);setContent(pageTitle("Payments & Account Balances")+`<div class="card"><h3>Record Customer Payment</h3><label>Customer</label><select id="pCustomer">${c.map(x=>'<option value="'+x.id+'">'+safe(x.customer_name)+'</option>').join("")}</select><label>Related Sale (optional)</label><select id="pSale"><option value="">No sale selected</option>${s.map(x=>'<option value="'+x.id+'" data-customer="'+x.customer_id+'">'+x.sale_date+' · '+money(x.total_amount)+'</option>').join("")}</select><label>Amount</label><input id="pAmount" type="number"><label>Payment Method</label><select id="pMethod">${methods()}</select><label>Date</label><input id="pDate" type="date" value="${today()}"><label>Notes</label><input id="pNotes"><button onclick="savePayment()">Save Payment</button></div><div class="card"><h3>Opening Account Balances</h3><label>Account</label><select id="oMethod">${methods()}</select><label>Opening Amount</label><input id="oAmount" type="number"><label>Date</label><input id="oDate" type="date" value="${today()}"><label>Notes</label><input id="oNotes"><button onclick="saveOpening()">Save / Update Opening Balance</button></div><div class="card"><h3>Opening Balances</h3>${o.map(x=>'<div class="item">'+safe(x.payment_method)+' · '+money(x.opening_amount)+' · '+x.balance_date+'</div>').join("")}</div><div class="card"><h3>Payment History</h3>${p.map(x=>'<div class="item">'+x.payment_date+' · '+safe(x.customers?.customer_name)+' · '+money(x.amount)+' · '+safe(x.payment_method)+'</div>').join("")}</div>`)}
+async function savePayment(){try{const cid=val("pCustomer"),sale=val("pSale"),amount=num("pAmount"),date=val("pDate");if(!cid||amount<=0||!date)throw Error("Enter valid payment.");if(sale){const opt=$("pSale").selectedOptions[0];if(opt.dataset.customer!==cid)throw Error("Selected sale belongs to another customer.");}await insert("payments",{customer_id:cid,sale_id:sale||null,amount,payment_method:val("pMethod"),payment_date:date,notes:val("pNotes")});msg("Payment saved.");payments()}catch(e){msg(e.message)}}
+async function saveOpening(){try{const amount=num("oAmount"),date=val("oDate"),method=val("oMethod");if(amount<0||!date)throw Error("Enter valid opening balance.");const {error}=await supabaseClient.from("opening_balances").upsert([{payment_method:method,opening_amount:amount,balance_date:date,notes:val("oNotes")}],{onConflict:"payment_method"});if(error)throw error;msg("Opening balance saved.");payments()}catch(e){msg(e.message)}}
+
+async function reports(){
+
+  const [
+    sales,
+    payments,
+    eggs,
+    expenses,
+    feed,
+    batches,
+    daily,
+    production,
+    medicines,
+    medicineUsage,
+    staff,
+    attendance,
+    vehicles
+  ] = await Promise.all([
+
+    rows("sales","total_amount"),
+    rows("payments","amount"),
+    rows("egg_sales","total_amount"),
+    rows("expenses","amount"),
+    rows("feed_usage","amount"),
+    rows("broiler_batches","id,batch_code,chick_quantity,status"),
+    rows("broiler_daily_records","mortality"),
+    rows("egg_production","eggs_produced,damaged_eggs"),
+    rows("medicines","id,medicine_name"),
+    rows("medicine_usage","quantity"),
+    rows("staff","id,staff_name"),
+    rows("attendance","id"),
+    rows("vehicles","id,vehicle_name")
+  ]);
+
+  const total=(arr,key)=>
+    arr.reduce((a,r)=>a+Number(r[key]||0),0);
+
+  const chicken=total(sales,"total_amount");
+  const egg=total(eggs,"total_amount");
+  const received=total(payments,"amount");
+  const general=total(expenses,"amount");
+  const feedCost=total(feed,"amount");
+
+  const mortality=total(daily,"mortality");
+  const produced=total(production,"eggs_produced");
+  const damaged=total(production,"damaged_eggs");
+
+  setContent(
+    pageTitle("Business Reports")+
+
+    '<div class="card"><h3>Financial Summary</h3>'+
+    '<p>Chicken sales: <b>'+money(chicken)+'</b></p>'+
+    '<p>Egg sales: <b>'+money(egg)+'</b></p>'+
+    '<p>Total sales: <b>'+money(chicken+egg)+'</b></p>'+
+    '<p>Payments received: <b>'+money(received)+'</b></p>'+
+    '<p>General expenses: <b>'+money(general)+'</b></p>'+
+    '<p>Feed usage expenses: <b>'+money(feedCost)+'</b></p>'+
+    '</div>'+
+
+    '<div class="card"><h3>Broiler Report</h3>'+
+    '<p>Total batches: <b>'+batches.length+'</b></p>'+
+    '<p>Total chicks purchased: <b>'+total(batches,"chick_quantity")+'</b></p>'+
+    '<p>Total recorded mortality: <b>'+mortality+'</b></p>'+
+    '</div>'+
+
+    '<div class="card"><h3>Layer & Egg Report</h3>'+
+    '<p>Total eggs produced: <b>'+produced+'</b></p>'+
+    '<p>Damaged eggs: <b>'+damaged+'</b></p>'+
+    '<p>Good eggs: <b>'+(produced-damaged)+'</b></p>'+
+    '</div>'+
+
+    '<div class="card"><h3>Medicine Report</h3>'+
+    '<p>Medicine types: <b>'+medicines.length+'</b></p>'+
+    '<p>Recorded medicine usage entries: <b>'+medicineUsage.length+'</b></p>'+
+    '</div>'+
+
+    '<div class="card"><h3>Staff Report</h3>'+
+    '<p>Registered staff: <b>'+staff.length+'</b></p>'+
+    '<p>Attendance records: <b>'+attendance.length+'</b></p>'+
+    '</div>'+
+
+    '<div class="card"><h3>Transport Report</h3>'+
+    '<p>Registered vehicles: <b>'+vehicles.length+'</b></p>'+
+    '</div>'+
+
+    '<div class="card"><small>Reports are based on recorded database entries. Historical totals may change as records are added or corrected.</small></div>'
+  );
+}
+
+async function statement(){
+const queries = [
+  ["sales", "sale_date,total_amount"],
+  ["egg_sales", "sale_date,total_amount"],
+  ["payments", "payment_date,amount"],
+  ["expenses", "expense_date,amount"],
+  ["feed_usage", "usage_date,amount"],
+  ["layer_expenses", "expense_date,amount"],
+  ["salary_payments", "payment_date,amount"],
+  ["staff_advances", "advance_date,amount"],
+  ["transport_records", "record_date,amount"]
+];
+
+const results = await Promise.all(
+  queries.map(async ([table, columns]) => {
+    try {
+      return {
+        table,
+        data: await rows(table, columns),
+        error: null
+      };
+    } catch (e) {
+      return {
+        table,
+        data: [],
+        error: e.message || JSON.stringify(e)
+      };
+    }
+  })
+);
+
+const failed = results.filter(r => r.error);
+
+if (failed.length) {
+  setContent(
+    pageTitle("Database Check") +
+    failed.map(r =>
+      '<div class="card"><b>' +
+      safe(r.table) +
+      '</b><p>' +
+      safe(r.error) +
+      '</p></div>'
+    ).join("")
+  );
+  return;
+}
+
+const [
+  sales, eggs, payments, expenses, feed,
+  layerExpenses, salaries, advances, transport
+] = results.map(r => r.data);
+
+  const days={};
+
+  function add(date,key,value){
+    if(!date) return;
+
+    if(!days[date]){
+      days[date]={
+        chicken:0,
+        eggs:0,
+        payments:0,
+        expenses:0,
+        feed:0,
+        layer:0,
+        salaries:0,
+        advances:0,
+        transport:0
+      };
+    }
+
+    days[date][key]+=Number(value||0);
+  }
+
+  sales.forEach(r=>add(r.sale_date,"chicken",r.total_amount));
+  eggs.forEach(r=>add(r.sale_date,"eggs",r.total_amount));
+  payments.forEach(r=>add(r.payment_date,"payments",r.amount));
+  expenses.forEach(r=>add(r.expense_date,"expenses",r.amount));
+  feed.forEach(r=>add(r.usage_date,"feed",r.amount));
+  layerExpenses.forEach(r=>add(r.expense_date,"layer",r.amount));
+  salaries.forEach(r=>add(r.payment_date,"salaries",r.amount));
+  advances.forEach(r=>add(r.advance_date,"advances",r.amount));
+  transport.forEach(r=>add(r.record_date,"transport",r.amount));
+
+  const keys=Object.keys(days).sort().reverse();
+
+  setContent(
+    pageTitle("Financial Statement")+
+
+    '<div class="card">'+
+    '<small>Daily business income and recorded expenses</small>'+
+
+    (keys.map(d=>{
+
+      const z=days[d];
+      const income=z.chicken+z.eggs;
+
+      const totalExpenses=
+        z.expenses+
+        z.feed+
+        z.layer+
+        z.salaries+
+        z.advances+
+        z.transport;
+
+      const net=income-totalExpenses;
+
+      return '<div class="item">'+
+        '<h3>'+d+'</h3>'+
+        '<p>Chicken sales: '+money(z.chicken)+'</p>'+
+        '<p>Egg sales: '+money(z.eggs)+'</p>'+
+        '<b>Total sales: '+money(income)+'</b>'+
+        '<hr>'+
+        '<p>Customer payments received: '+money(z.payments)+'</p>'+
+        '<p>General expenses: '+money(z.expenses)+'</p>'+
+        '<p>Feed expenses: '+money(z.feed)+'</p>'+
+        '<p>Layer expenses: '+money(z.layer)+'</p>'+
+        '<p>Staff salaries: '+money(z.salaries)+'</p>'+
+        '<p>Staff advances: '+money(z.advances)+'</p>'+
+        '<p>Transport expenses: '+money(z.transport)+'</p>'+
+        '<b>Total recorded expenses: '+money(totalExpenses)+'</b>'+
+        '<h3>Income less expenses: '+money(net)+'</h3>'+
+      '</div>';
+
+    }).join("") || "<p>No financial records found.</p>")+
+
+    '</div>'
+  );
+}
+
+async function reminders(){setContent(pageTitle("Daily Farm Reminders")+'<div class="card"><h3>Feed</h3><p>Complete two feed checks/feedings each day, according to your farm schedule.</p></div><div class="card"><h3>Water</h3><p><b>Winter:</b> check water 2–3 times daily.</p><p><b>Summer:</b> check water 4–5 times daily.</p></div><div class="card"><h3>Daily Checklist</h3><label><input type="checkbox" style="width:auto"> Morning feed check</label><br><label><input type="checkbox" style="width:auto"> Evening feed check</label><br><label><input type="checkbox" style="width:auto"> Water check</label><br><label><input type="checkbox" style="width:auto"> Record mortality and production</label></div>')}
+window.__appReady=true;
+Object.assign(window,{rows:rows,insert:insert,roomId:roomId,login:login,logout:logout,checkLogin:checkLogin,openPage:openPage,pageTitle:pageTitle,home:home,farms:farms,broiler:broiler,saveBatch:saveBatch,saveBroilerDaily:saveBroilerDaily,layer:layer,loadLayer:loadLayer,saveLayerPurchase:saveLayerPurchase,saveEggProduction:saveEggProduction,saveEggDistribution:saveEggDistribution,saveEggSale:saveEggSale,saveLayerExpense:saveLayerExpense,methods:methods,feed:feed,saveFeedPurchase:saveFeedPurchase,saveFeedUsage:saveFeedUsage,medicines:medicines,saveMedicinePurchase:saveMedicinePurchase,saveMedicineUsage:saveMedicineUsage,staff:staff,saveStaff:saveStaff,saveAttendance:saveAttendance,saveAdvance:saveAdvance,saveSalary:saveSalary,transport:transport,saveVehicle:saveVehicle,saveTransport:saveTransport,customers:customers,saveCustomer:saveCustomer,sales:sales,saleUnitChanged:saleUnitChanged,saleCalc:saleCalc,saleStatusChanged:saleStatusChanged,saveSale:saveSale,loadSales:loadSales,payments:payments,savePayment:savePayment,saveOpening:saveOpening,reports:reports,statement:statement,reminders:reminders});
+window.addEventListener("load",()=>{
+  checkLogin().catch(e=>{
+    console.error(e);
+    const el=$("loginMessage");
+    if(el) el.textContent=e.message;
+    else alert(e.message);
+  });
+});
+</script>
+</body>
+</html>
