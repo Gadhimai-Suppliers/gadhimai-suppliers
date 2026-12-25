@@ -1,0 +1,26 @@
+{
+  "id": "/gadhimai-suppliers/",
+  "name": "Gadhimai Suppliers",
+  "short_name": "Gadhimai",
+  "description": "Poultry farm management for Gadhimai Suppliers",
+  "start_url": "/gadhimai-suppliers/",
+  "scope": "/gadhimai-suppliers/",
+  "display": "standalone",
+  "background_color": "#f1f5f2",
+  "theme_color": "#176b45",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/gadhimai-suppliers/gadhimai-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/gadhimai-suppliers/gadhimai-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
