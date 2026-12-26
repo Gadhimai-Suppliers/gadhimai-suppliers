@@ -330,23 +330,36 @@ async function feed(){
   setContent(pageTitle("Feed Stock & Usage")+`
 
     <div class="card">
-      <h3>Purchase Feed</h3>
-      <label>Feed Type</label>
-      <select id="fType">
-        ${types.map(t=>'<option value="'+t.id+'">'+safe(t.feed_name)+'</option>').join("")}
-      </select>
-      <label>Quantity (Bags)</label>
-      <input id="fBags" type="number">
-      <label>Price per Bag</label>
-      <input id="fPrice" type="number">
-      <label>Supplier</label>
-      <input id="fSupplier">
-      <label>Date</label>
-      <input id="fDate" type="date" value="${today()}">
-      <label>Payment Method</label>
-      <select id="fMethod">${methods()}</select>
-      <button onclick="saveFeedPurchase()">Save Purchase</button>
-    </div>
+  <h3>Purchase Feed</h3>
+
+  <label>Feed Type</label>
+  <select id="fType">
+    ${types.map(t=>'<option value="'+t.id+'">'+safe(t.feed_name)+'</option>').join("")}
+  </select>
+
+  <label>Quantity (Bags)</label>
+  <input id="fBags" type="number">
+
+  <label>Price per Bag</label>
+  <input id="fPrice" type="number">
+
+  <label>Supplier Name</label>
+  <input id="fSupplier">
+
+  <label>Supplier Phone</label>
+  <input id="fPhone" type="tel">
+
+  <label>Amount Paid Now (Rs.)</label>
+  <input id="fPaid" type="number" value="0">
+
+  <label>Date</label>
+  <input id="fDate" type="date" value="${today()}">
+
+  <label>Payment Method</label>
+  <select id="fMethod">${methods()}</select>
+
+  <button onclick="saveFeedPurchase()">Save Purchase</button>
+</div>
 
     <div class="card">
       <h3>Daily Feed Usage</h3>
@@ -383,7 +396,34 @@ async function feed(){
     </div>
   `);
 }
-async function saveFeedPurchase(){try{const q=num("fBags"),price=num("fPrice"),date=val("fDate");if(q<=0||price<0||!date)throw Error("Enter valid feed purchase.");await insert("feed_purchases",{feed_type_id:val("fType"),quantity:q,unit_price:price,purchase_date:date,supplier:val("fSupplier"),payment_method:val("fMethod")});msg("Feed purchase saved.");feed()}catch(e){msg(e.message)}}
+async function saveFeedPurchase(){
+  try{
+    const q=num("fBags");
+    const price=num("fPrice");
+    const paid=num("fPaid");
+    const date=val("fDate");
+    const total=q*price;
+
+    if(q<=0 || price<0 || paid<0 || paid>total || !date)
+      throw Error("Check quantity, price and amount paid.");
+
+    await insert("feed_purchases",{
+      feed_type_id:val("fType"),
+      quantity:q,
+      unit_price:price,
+      purchase_date:date,
+      supplier:val("fSupplier"),
+      supplier_phone:val("fPhone"),
+      amount_paid:paid,
+      payment_method:val("fMethod")
+    });
+
+    msg("Feed purchase saved.");
+    feed();
+  }catch(e){
+    msg(e.message);
+  }
+}
 async function saveFeedUsage(){try{const q=num("fuQty"),amount=num("fuAmount"),date=val("fuDate");if(q<=0||amount<0||!date)throw Error("Enter valid usage.");await insert("feed_usage",{feed_type_id:val("fuType"),room_id:await roomId(val("fRoom")),quantity:q,amount,usage_date:date});msg("Feed usage saved.");feed()}catch(e){msg(e.message)}}
 async function medicines(){const [m,p,u,rm]=await Promise.all([rows("medicines","*"),rows("medicine_purchases","*,medicines(medicine_name,unit)"),rows("medicine_usage","*,medicines(medicine_name,unit),rooms(room_name)"),rows("rooms","room_name")]);const stock={};m.forEach(x=>stock[x.id]=0);p.forEach(x=>stock[x.medicine_id]=(stock[x.medicine_id]||0)+Number(x.quantity));u.forEach(x=>stock[x.medicine_id]=(stock[x.medicine_id]||0)-Number(x.quantity));
 setContent(pageTitle("Medicines & Vaccines")+`<div class="card"><h3>Purchase Medicine</h3><label>Name</label><input id="mName"><label>Category</label><select id="mCat"><option>Medicine</option><option>Vaccine</option><option>Vitamin</option><option>Disinfectant</option><option>Other</option></select><label>Unit</label><select id="mUnit"><option>Bottle</option><option>Vial</option><option>Packet</option><option>KG</option><option>Litre</option></select><label>Quantity</label><input id="mQty" type="number"><label>Total Cost</label><input id="mCost" type="number"><label>Minimum Stock Alert</label><input id="mMin" type="number" value="0"><label>Supplier</label><input id="mSupplier"><label>Date</label><input id="mDate" type="date" value="${today()}"><label>Payment Method</label><select id="mMethod">${methods()}</select><button onclick="saveMedicinePurchase()">Save Purchase</button></div>
