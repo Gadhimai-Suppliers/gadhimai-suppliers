@@ -46,7 +46,7 @@ label{font-weight:bold;font-size:14px}small{color:#68786d}.item{padding:11px 2px
 <button onclick="openPage('Transport',this)">Transport</button>
 <button onclick="openPage('Customers',this)">Customers</button>
 <button onclick="openPage('Sales',this)">Sales</button>
-<button onclick="openPage('Payments',this)">Payments</button>
+<button onclick="openPage('Payments',this)">Payments</button> <button onclick="openPage('Accounts',this)">Accounts Ledger</button>
 <button onclick="openPage('Reports',this)">Reports</button>
 <button onclick="openPage('Reminders',this)">Reminders</button>
 <button onclick="openPage('Statement',this)">Financial Statement</button>
@@ -142,6 +142,7 @@ function openPage(page,button){
     Customers:customers,
     Sales:sales,
     Payments:payments,
+    Accounts:accounts,
     Reports:reports,
     Reminders:reminders,
     Statement:statement
@@ -755,6 +756,81 @@ if ("serviceWorker" in navigator) {
       .catch(error => console.error("Service worker error:", error));
   });
 }
+  async function accounts(){
+  const [customers,sales,payments,purchases,sp]=await Promise.all([
+    rows("customers","id,customer_name"),
+    rows("sales","id,customer_id,sale_date,total_amount"),
+    rows("payments","customer_id,sale_id,amount,payment_date,payment_method"),
+    rows("feed_purchases","id,supplier,quantity,unit_price,purchase_date,amount_paid"),
+    rows("supplier_payments","*")
+  ]);
+
+  const suppliers=[...new Set(purchases.map(x=>x.supplier).filter(Boolean))];
+
+  setContent(pageTitle("Accounts Ledger")+`
+    <div class="card">
+      <h3>Customer Account</h3>
+      <label>Select Customer</label>
+      <select id="ledgerCustomer" onchange="showCustomerLedger()">
+        <option value="">Choose customer</option>
+        ${customers.map(c=>'<option value="'+c.id+'">'+safe(c.customer_name)+'</option>').join("")}
+      </select>
+      <div id="customerLedger"></div>
+    </div>
+
+    <div class="card">
+      <h3>Supplier Account — Feed Purchases</h3>
+      <label>Select Supplier</label>
+      <select id="ledgerSupplier" onchange="showSupplierLedger()">
+        <option value="">Choose supplier</option>
+        ${suppliers.map(s=>'<option>'+safe(s)+'</option>').join("")}
+      </select>
+      <div id="supplierLedger"></div>
+    </div>
+  `);
+
+  window.ledgerData={customers,sales,payments,purchases,sp};
+}
+
+function showCustomerLedger(){
+  const d=window.ledgerData;
+  const id=val("ledgerCustomer");
+  const s=d.sales.filter(x=>x.customer_id===id);
+  const p=d.payments.filter(x=>x.customer_id===id);
+  const total=s.reduce((a,x)=>a+Number(x.total_amount||0),0);
+  const paid=p.reduce((a,x)=>a+Number(x.amount||0),0);
+
+  $("customerLedger").innerHTML=`
+    <p>Total Bills: <b>${money(total)}</b></p>
+    <p>Total Payments: <b>${money(paid)}</b></p>
+    <p>Balance Due: <b>${money(total-paid)}</b></p>
+    <h4>Bills</h4>
+    ${s.map(x=>'<div class="item">'+x.sale_date+' · '+money(x.total_amount)+'</div>').join("")||"No bills."}
+    <h4>Payments Received</h4>
+    ${p.map(x=>'<div class="item">'+x.payment_date+' · '+money(x.amount)+' · '+safe(x.payment_method)+'</div>').join("")||"No payments."}
+  `;
+}
+
+function showSupplierLedger(){
+  const d=window.ledgerData;
+  const name=val("ledgerSupplier");
+  const p=d.purchases.filter(x=>x.supplier===name);
+  const total=p.reduce((a,x)=>a+Number(x.quantity)*Number(x.unit_price),0);
+  const initial=p.reduce((a,x)=>a+Number(x.amount_paid||0),0);
+  const ids=p.map(x=>x.id);
+  const later=d.sp.filter(x=>x.purchase_type==="feed"&&ids.includes(x.purchase_id));
+  const paid=initial+later.reduce((a,x)=>a+Number(x.amount||0),0);
+
+  $("supplierLedger").innerHTML=`
+    <p>Total Purchases: <b>${money(total)}</b></p>
+    <p>Total Paid: <b>${money(paid)}</b></p>
+    <p>Balance Due: <b>${money(total-paid)}</b></p>
+    <h4>Purchase History</h4>
+    ${p.map(x=>'<div class="item">'+x.purchase_date+' · '+x.quantity+' bags · '+money(x.quantity*x.unit_price)+' · Paid '+money(x.amount_paid)+'</div>').join("")||"No purchases."}
+    <h4>Later Payments</h4>
+    ${later.map(x=>'<div class="item">'+x.payment_date+' · '+money(x.amount)+' · '+safe(x.payment_method)+'</div>').join("")||"No later payments."}
+  `;
+  }
  </script>
 </body>
 </html>
