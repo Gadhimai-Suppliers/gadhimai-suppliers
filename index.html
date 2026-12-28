@@ -425,7 +425,31 @@ async function saveFeedPurchase(){
     msg(e.message);
   }
 }
-async function saveFeedUsage(){try{const q=num("fuQty"),amount=num("fuAmount"),date=val("fuDate");if(q<=0||amount<0||!date)throw Error("Enter valid usage.");await insert("feed_usage",{feed_type_id:val("fuType"),room_id:await roomId(val("fRoom")),quantity:q,amount,usage_date:date});msg("Feed usage saved.");feed()}catch(e){msg(e.message)}}
+async function saveFeedUsage(){
+  try{
+    const q=num("fuQty");
+    const amount=num("fuAmount");
+    const date=val("fuDate");
+    const room=val("fRoom");
+
+    if(!room) throw Error("Please select a room.");
+    if(q<=0 || amount<0 || !date)
+      throw Error("Enter valid usage details.");
+
+    await insert("feed_usage",{
+      feed_type_id:val("fuType"),
+      room_id:room,
+      quantity:q,
+      amount:amount,
+      usage_date:date
+    });
+
+    msg("Feed usage saved successfully.");
+    feed();
+  }catch(e){
+    msg(e.message);
+  }
+}
 async function medicines(){const [m,p,u,rm]=await Promise.all([rows("medicines","*"),rows("medicine_purchases","*,medicines(medicine_name,unit)"),rows("medicine_usage","*,medicines(medicine_name,unit),rooms(room_name)"),rows("rooms","room_name")]);const stock={};m.forEach(x=>stock[x.id]=0);p.forEach(x=>stock[x.medicine_id]=(stock[x.medicine_id]||0)+Number(x.quantity));u.forEach(x=>stock[x.medicine_id]=(stock[x.medicine_id]||0)-Number(x.quantity));
 setContent(pageTitle("Medicines & Vaccines")+`<div class="card"><h3>Purchase Medicine</h3><label>Name</label><input id="mName"><label>Category</label><select id="mCat"><option>Medicine</option><option>Vaccine</option><option>Vitamin</option><option>Disinfectant</option><option>Other</option></select><label>Unit</label><select id="mUnit"><option>Bottle</option><option>Vial</option><option>Packet</option><option>KG</option><option>Litre</option></select><label>Quantity</label><input id="mQty" type="number"><label>Total Cost</label><input id="mCost" type="number"><label>Minimum Stock Alert</label><input id="mMin" type="number" value="0"><label>Supplier</label><input id="mSupplier"><label>Date</label><input id="mDate" type="date" value="${today()}"><label>Payment Method</label><select id="mMethod">${methods()}</select><button onclick="saveMedicinePurchase()">Save Purchase</button></div>
 <div class="card"><h3>Medicine Usage</h3><label>Medicine</label><select id="muMedicine">${m.map(x=>'<option value="'+x.id+'">'+safe(x.medicine_name)+'</option>').join("")}</select><label>Room</label><select id="muRoom">${rm.map(x=>'<option>'+safe(x.room_name)+'</option>').join("")}</select><label>Quantity</label><input id="muQty" type="number"><label>Date</label><input id="muDate" type="date" value="${today()}"><label>Notes</label><input id="muNotes"><button onclick="saveMedicineUsage()">Save Usage</button></div>
