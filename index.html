@@ -386,11 +386,89 @@ async function feed(){
     <div class="card">
       <h3>Available Feed Stock (estimated at 50 KG per bag)</h3>
       ${types.map(t=>'<p><b>'+safe(t.feed_name)+':</b> '+(stock[t.id]||0).toFixed(2)+' KG</p>').join("")}
+
+async function feed(){
+  const [types,purchases,usage,rooms,suppliers]=await Promise.all([
+    rows("feed_types","id,feed_name"),
+    rows("feed_purchases","*,feed_types(feed_name)"),
+    rows("feed_usage","*,feed_types(feed_name),rooms(room_name)"),
+    rows("rooms","id,room_name"),
+    rows("suppliers","id,supplier_name,phone")
+  ]);
+
+  const stock={};
+  types.forEach(t=>stock[t.id]=0);
+
+  purchases.forEach(p=>{
+    stock[p.feed_type_id]=(stock[p.feed_type_id]||0)+Number(p.quantity)*50;
+  });
+
+  usage.forEach(u=>{
+    stock[u.feed_type_id]=(stock[u.feed_type_id]||0)-Number(u.quantity);
+  });
+
+  setContent(pageTitle("Feed Stock & Usage")+`
+    <div class="card">
+      <h3>Purchase Feed</h3>
+
+      <label>Feed Type</label>
+      <select id="fType">
+        ${types.map(t=>'<option value="'+t.id+'">'+safe(t.feed_name)+'</option>').join("")}
+      </select>
+
+      <label>Quantity (Bags)</label>
+      <input id="fBags" type="number">
+
+      <label>Price per Bag</label>
+      <input id="fPrice" type="number">
+
+      <label>Select Supplier</label>
+      <select id="fSupplier">
+        <option value="">Choose Supplier</option>
+        ${suppliers.map(s=>'<option value="'+s.id+'">'+safe(s.supplier_name)+'</option>').join("")}
+      </select>
+
+      <p>${suppliers.length===0?'Please register a supplier in Suppliers first.':''}</p>
+
+      <label>Amount Paid Now (Rs.)</label>
+      <input id="fPaid" type="number" value="0">
+
+      <label>Date</label>
+      <input id="fDate" type="date" value="${today()}">
+
+      <label>Payment Method</label>
+      <select id="fMethod">${methods()}</select>
+
+      <button onclick="saveFeedPurchase()">Save Purchase</button>
+    </div>
+
+    <div class="card">
+      <h3>Daily Feed Usage</h3>
+      <label>Room</label>
+      <select id="fRoom">
+        ${rooms.map(r=>'<option value="'+r.id+'">'+safe(r.room_name)+'</option>').join("")}
+      </select>
+      <label>Feed Type</label>
+      <select id="fuType">
+        ${types.map(t=>'<option value="'+t.id+'">'+safe(t.feed_name)+'</option>').join("")}
+      </select>
+      <label>Quantity (KG)</label>
+      <input id="fuQty" type="number">
+      <label>Expense Amount (Rs.)</label>
+      <input id="fuAmount" type="number">
+      <label>Date</label>
+      <input id="fuDate" type="date" value="${today()}">
+      <button onclick="saveFeedUsage()">Save Usage</button>
+    </div>
+
+    <div class="card">
+      <h3>Available Feed Stock (estimated at 50 KG per bag)</h3>
+      ${types.map(t=>'<p><b>'+safe(t.feed_name)+':</b> '+(stock[t.id]||0).toFixed(2)+' KG</p>').join("")}
     </div>
 
     <div class="card">
       <h3>Purchase History</h3>
-      ${purchases.map(p=>'<div class="item">'+p.purchase_date+' · '+safe(p.feed_types?.feed_name)+' · '+p.quantity+' bags · '+money(p.quantity*p.unit_price)+' · '+safe(p.payment_method)+'</div>').join("")||"No purchases."}
+      ${purchases.map(p=>'<div class="item">'+p.purchase_date+' · '+safe(p.feed_types?.feed_name)+' · '+safe(p.supplier)+' · '+p.quantity+' bags · '+money(p.quantity*p.unit_price)+'</div>').join("")||"No purchases."}
     </div>
 
     <div class="card">
@@ -399,59 +477,47 @@ async function feed(){
     </div>
   `);
 }
+
 async function saveFeedPurchase(){
   try{
     const q=num("fBags");
     const price=num("fPrice");
     const paid=num("fPaid");
     const date=val("fDate");
+    const supplierId=val("fSupplier");
     const total=q*price;
 
+    if(!supplierId) throw Error("Please select a supplier.");
     if(q<=0 || price<0 || paid<0 || paid>total || !date)
       throw Error("Check quantity, price and amount paid.");
+
+    const {data:supplier,error}=await supabaseClient
+      .from("suppliers")
+      .select("supplier_name,phone")
+      .eq("id",supplierId)
+      .single();
+
+    if(error) throw error;
 
     await insert("feed_purchases",{
       feed_type_id:val("fType"),
       quantity:q,
       unit_price:price,
       purchase_date:date,
-      supplier:val("fSupplier"),
-      supplier_phone:val("fPhone"),
+      supplier_id:supplierId,
+      supplier:supplier.supplier_name,
+      supplier_phone:supplier.phone||"",
       amount_paid:paid,
       payment_method:val("fMethod")
     });
 
-    msg("Feed purchase saved.");
+    msg("Feed purchase saved successfully.");
     feed();
   }catch(e){
     msg(e.message);
   }
 }
-async function saveFeedUsage(){
-  try{
-    const q=num("fuQty");
-    const amount=num("fuAmount");
-    const date=val("fuDate");
-    const room=val("fRoom");
 
-    if(!room) throw Error("Please select a room.");
-    if(q<=0 || amount<0 || !date)
-      throw Error("Enter valid usage details.");
-
-    await insert("feed_usage",{
-      feed_type_id:val("fuType"),
-      room_id:room,
-      quantity:q,
-      amount:amount,
-      usage_date:date
-    });
-
-    msg("Feed usage saved successfully.");
-    feed();
-  }catch(e){
-    msg(e.message);
-  }
-}
 async function medicines(){const [m,p,u,rm]=await Promise.all([rows("medicines","*"),rows("medicine_purchases","*,medicines(medicine_name,unit)"),rows("medicine_usage","*,medicines(medicine_name,unit),rooms(room_name)"),rows("rooms","room_name")]);const stock={};m.forEach(x=>stock[x.id]=0);p.forEach(x=>stock[x.medicine_id]=(stock[x.medicine_id]||0)+Number(x.quantity));u.forEach(x=>stock[x.medicine_id]=(stock[x.medicine_id]||0)-Number(x.quantity));
 setContent(pageTitle("Medicines & Vaccines")+`<div class="card"><h3>Purchase Medicine</h3><label>Name</label><input id="mName"><label>Category</label><select id="mCat"><option>Medicine</option><option>Vaccine</option><option>Vitamin</option><option>Disinfectant</option><option>Other</option></select><label>Unit</label><select id="mUnit"><option>Bottle</option><option>Vial</option><option>Packet</option><option>KG</option><option>Litre</option></select><label>Quantity</label><input id="mQty" type="number"><label>Total Cost</label><input id="mCost" type="number"><label>Minimum Stock Alert</label><input id="mMin" type="number" value="0"><label>Supplier</label><input id="mSupplier"><label>Date</label><input id="mDate" type="date" value="${today()}"><label>Payment Method</label><select id="mMethod">${methods()}</select><button onclick="saveMedicinePurchase()">Save Purchase</button></div>
 <div class="card"><h3>Medicine Usage</h3><label>Medicine</label><select id="muMedicine">${m.map(x=>'<option value="'+x.id+'">'+safe(x.medicine_name)+'</option>').join("")}</select><label>Room</label><select id="muRoom">${rm.map(x=>'<option>'+safe(x.room_name)+'</option>').join("")}</select><label>Quantity</label><input id="muQty" type="number"><label>Date</label><input id="muDate" type="date" value="${today()}"><label>Notes</label><input id="muNotes"><button onclick="saveMedicineUsage()">Save Usage</button></div>
