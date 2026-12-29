@@ -308,8 +308,9 @@ async function saveEggProduction(){try{const a=num("eCollected"),b=num("eDamaged
 async function saveEggDistribution(){try{const q=num("eDistQty"),date=val("eDistDate");if(q<=0||!date)throw Error("Enter valid distribution.");const [ep,ds,ss]=await Promise.all([rows("egg_production","eggs_produced,damaged_eggs"),rows("egg_distributions","quantity"),rows("egg_sales","quantity")]);const stock=ep.reduce((a,r)=>a+r.eggs_produced-r.damaged_eggs,0)-ds.reduce((a,r)=>a+r.quantity,0)-ss.reduce((a,r)=>a+r.quantity,0);if(q>stock)throw Error("Not enough egg stock. Available: "+stock);await insert("egg_distributions",{given_to:val("eTo"),quantity:q,distribution_date:date,reason:val("eReason"),staff_name:val("eStaff")});msg("Distribution saved.");layer()}catch(e){msg(e.message)}}
 async function saveEggSale(){try{const q=num("eSaleQty"),rate=num("eSaleRate"),date=val("eSaleDate"),customer=val("eCustomer");if(!customer||q<=0||rate<0||!date)throw Error("Enter valid egg sale.");const [ep,ds,ss]=await Promise.all([rows("egg_production","eggs_produced,damaged_eggs"),rows("egg_distributions","quantity"),rows("egg_sales","quantity")]);const stock=ep.reduce((a,r)=>a+r.eggs_produced-r.damaged_eggs,0)-ds.reduce((a,r)=>a+r.quantity,0)-ss.reduce((a,r)=>a+r.quantity,0);if(q>stock)throw Error("Not enough egg stock. Available: "+stock);await insert("egg_sales",{customer_name:customer,quantity:q,price_per_egg:rate,total_amount:q*rate,sale_date:date});msg("Egg sale saved.");layer()}catch(e){msg(e.message)}}
 async function saveLayerExpense(){try{const amount=num("lAmount"),date=val("lExpDate");if(amount<=0||!date)throw Error("Enter valid expense.");await insert("expenses",{room_id:await roomId("Layer Room"),expense_category:val("lCat"),description:val("lDesc"),amount,expense_date:date,payment_method:val("lMethod")});msg("Expense saved.");layer()}catch(e){msg(e.message)}}
-function methods(){return '<option>Cash</option><option>Bank</option><option>eSewa</option><option>Siddhartha BankSmart
-
+function methods(){
+  return '<option>Cash</option><option>Bank</option><option>eSewa</option><option>Siddhartha BankSmart</option>';
+}
 async function feed(){
   const [types,purchases,usage,rooms,suppliers]=await Promise.all([
     rows("feed_types","id,feed_name"),
