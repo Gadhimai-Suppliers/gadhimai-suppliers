@@ -308,84 +308,7 @@ async function saveEggProduction(){try{const a=num("eCollected"),b=num("eDamaged
 async function saveEggDistribution(){try{const q=num("eDistQty"),date=val("eDistDate");if(q<=0||!date)throw Error("Enter valid distribution.");const [ep,ds,ss]=await Promise.all([rows("egg_production","eggs_produced,damaged_eggs"),rows("egg_distributions","quantity"),rows("egg_sales","quantity")]);const stock=ep.reduce((a,r)=>a+r.eggs_produced-r.damaged_eggs,0)-ds.reduce((a,r)=>a+r.quantity,0)-ss.reduce((a,r)=>a+r.quantity,0);if(q>stock)throw Error("Not enough egg stock. Available: "+stock);await insert("egg_distributions",{given_to:val("eTo"),quantity:q,distribution_date:date,reason:val("eReason"),staff_name:val("eStaff")});msg("Distribution saved.");layer()}catch(e){msg(e.message)}}
 async function saveEggSale(){try{const q=num("eSaleQty"),rate=num("eSaleRate"),date=val("eSaleDate"),customer=val("eCustomer");if(!customer||q<=0||rate<0||!date)throw Error("Enter valid egg sale.");const [ep,ds,ss]=await Promise.all([rows("egg_production","eggs_produced,damaged_eggs"),rows("egg_distributions","quantity"),rows("egg_sales","quantity")]);const stock=ep.reduce((a,r)=>a+r.eggs_produced-r.damaged_eggs,0)-ds.reduce((a,r)=>a+r.quantity,0)-ss.reduce((a,r)=>a+r.quantity,0);if(q>stock)throw Error("Not enough egg stock. Available: "+stock);await insert("egg_sales",{customer_name:customer,quantity:q,price_per_egg:rate,total_amount:q*rate,sale_date:date});msg("Egg sale saved.");layer()}catch(e){msg(e.message)}}
 async function saveLayerExpense(){try{const amount=num("lAmount"),date=val("lExpDate");if(amount<=0||!date)throw Error("Enter valid expense.");await insert("expenses",{room_id:await roomId("Layer Room"),expense_category:val("lCat"),description:val("lDesc"),amount,expense_date:date,payment_method:val("lMethod")});msg("Expense saved.");layer()}catch(e){msg(e.message)}}
-function methods(){return '<option>Cash</option><option>Bank</option><option>eSewa</option><option>Siddhartha BankSmart</option>'}
-async function feed(){
-
-  const [types,purchases,usage,rooms]=await Promise.all([
-    rows("feed_types","id,feed_name"),
-    rows("feed_purchases","*,feed_types(feed_name)"),
-    rows("feed_usage","*,feed_types(feed_name),rooms(room_name)"),
-    rows("rooms","id,room_name")
-  ]);
-
-  const stock={};
-
-  types.forEach(t=>stock[t.id]=0);
-
-  purchases.forEach(p=>{
-    stock[p.feed_type_id]=(stock[p.feed_type_id]||0)+Number(p.quantity)*50;
-  });
-
-  usage.forEach(u=>{
-    stock[u.feed_type_id]=(stock[u.feed_type_id]||0)-Number(u.quantity);
-  });
-
-  setContent(pageTitle("Feed Stock & Usage")+`
-
-    <div class="card">
-  <h3>Purchase Feed</h3>
-
-  <label>Feed Type</label>
-  <select id="fType">
-    ${types.map(t=>'<option value="'+t.id+'">'+safe(t.feed_name)+'</option>').join("")}
-  </select>
-
-  <label>Quantity (Bags)</label>
-  <input id="fBags" type="number">
-
-  <label>Price per Bag</label>
-  <input id="fPrice" type="number">
-
-  <label>Supplier Name</label>
-  <input id="fSupplier">
-
-  <label>Supplier Phone</label>
-  <input id="fPhone" type="tel">
-
-  <label>Amount Paid Now (Rs.)</label>
-  <input id="fPaid" type="number" value="0">
-
-  <label>Date</label>
-  <input id="fDate" type="date" value="${today()}">
-
-  <label>Payment Method</label>
-  <select id="fMethod">${methods()}</select>
-
-  <button onclick="saveFeedPurchase()">Save Purchase</button>
-</div>
-
-    <div class="card">
-      <h3>Daily Feed Usage</h3>
-      <label>Room</label>
-      <select id="fRoom">
-        ${rooms.map(r=>'<option value="'+r.id+'">'+safe(r.room_name)+'</option>').join("")}
-      </select>
-      <label>Feed Type</label>
-      <select id="fuType">
-        ${types.map(t=>'<option value="'+t.id+'">'+safe(t.feed_name)+'</option>').join("")}
-      </select>
-      <label>Quantity (KG)</label>
-      <input id="fuQty" type="number">
-      <label>Expense Amount (Rs.)</label>
-      <input id="fuAmount" type="number">
-      <label>Date</label>
-      <input id="fuDate" type="date" value="${today()}">
-      <button onclick="saveFeedUsage()">Save Usage</button>
-    </div>
-
-    <div class="card">
-      <h3>Available Feed Stock (estimated at 50 KG per bag)</h3>
-      ${types.map(t=>'<p><b>'+safe(t.feed_name)+':</b> '+(stock[t.id]||0).toFixed(2)+' KG</p>').join("")}
+function methods(){return '<option>Cash</option><option>Bank</option><option>eSewa</option><option>Siddhartha BankSmart
 
 async function feed(){
   const [types,purchases,usage,rooms,suppliers]=await Promise.all([
@@ -410,7 +333,6 @@ async function feed(){
   setContent(pageTitle("Feed Stock & Usage")+`
     <div class="card">
       <h3>Purchase Feed</h3>
-
       <label>Feed Type</label>
       <select id="fType">
         ${types.map(t=>'<option value="'+t.id+'">'+safe(t.feed_name)+'</option>').join("")}
@@ -448,27 +370,32 @@ async function feed(){
       <select id="fRoom">
         ${rooms.map(r=>'<option value="'+r.id+'">'+safe(r.room_name)+'</option>').join("")}
       </select>
+
       <label>Feed Type</label>
       <select id="fuType">
         ${types.map(t=>'<option value="'+t.id+'">'+safe(t.feed_name)+'</option>').join("")}
       </select>
+
       <label>Quantity (KG)</label>
       <input id="fuQty" type="number">
+
       <label>Expense Amount (Rs.)</label>
       <input id="fuAmount" type="number">
+
       <label>Date</label>
       <input id="fuDate" type="date" value="${today()}">
+
       <button onclick="saveFeedUsage()">Save Usage</button>
     </div>
 
     <div class="card">
-      <h3>Available Feed Stock (estimated at 50 KG per bag)</h3>
+      <h3>Available Feed Stock (50 KG per bag)</h3>
       ${types.map(t=>'<p><b>'+safe(t.feed_name)+':</b> '+(stock[t.id]||0).toFixed(2)+' KG</p>').join("")}
     </div>
 
     <div class="card">
       <h3>Purchase History</h3>
-      ${purchases.map(p=>'<div class="item">'+p.purchase_date+' · '+safe(p.feed_types?.feed_name)+' · '+safe(p.supplier)+' · '+p.quantity+' bags · '+money(p.quantity*p.unit_price)+'</div>').join("")||"No purchases."}
+      ${purchases.map(p=>'<div class="item">'+p.purchase_date+' · '+safe(p.feed_types?.feed_name)+' · '+safe(p.supplier||"")+' · '+p.quantity+' bags · '+money(p.quantity*p.unit_price)+'</div>').join("")||"No purchases."}
     </div>
 
     <div class="card">
@@ -518,13 +445,35 @@ async function saveFeedPurchase(){
   }
 }
 
+async function saveFeedUsage(){
+  try{
+    const q=num("fuQty");
+    const amount=num("fuAmount");
+    const date=val("fuDate");
+    const room=val("fRoom");
+
+    if(!room) throw Error("Please select a room.");
+    if(q<=0 || amount<0 || !date)
+      throw Error("Enter valid usage details.");
+
+    await insert("feed_usage",{
+      feed_type_id:val("fuType"),
+      room_id:room,
+      quantity:q,
+      amount:amount,
+      usage_date:date
+    });
+
+    msg("Feed usage saved successfully.");
+    feed();
+  }catch(e){
+    msg(e.message);
+  }
+}
+
 async function medicines(){const [m,p,u,rm]=await Promise.all([rows("medicines","*"),rows("medicine_purchases","*,medicines(medicine_name,unit)"),rows("medicine_usage","*,medicines(medicine_name,unit),rooms(room_name)"),rows("rooms","room_name")]);const stock={};m.forEach(x=>stock[x.id]=0);p.forEach(x=>stock[x.medicine_id]=(stock[x.medicine_id]||0)+Number(x.quantity));u.forEach(x=>stock[x.medicine_id]=(stock[x.medicine_id]||0)-Number(x.quantity));
 setContent(pageTitle("Medicines & Vaccines")+`<div class="card"><h3>Purchase Medicine</h3><label>Name</label><input id="mName"><label>Category</label><select id="mCat"><option>Medicine</option><option>Vaccine</option><option>Vitamin</option><option>Disinfectant</option><option>Other</option></select><label>Unit</label><select id="mUnit"><option>Bottle</option><option>Vial</option><option>Packet</option><option>KG</option><option>Litre</option></select><label>Quantity</label><input id="mQty" type="number"><label>Total Cost</label><input id="mCost" type="number"><label>Minimum Stock Alert</label><input id="mMin" type="number" value="0"><label>Supplier</label><input id="mSupplier"><label>Date</label><input id="mDate" type="date" value="${today()}"><label>Payment Method</label><select id="mMethod">${methods()}</select><button onclick="saveMedicinePurchase()">Save Purchase</button></div>
-<div class="card"><h3>Medicine Usage</h3><label>Medicine</label><select id="muMedicine">${m.map(x=>'<option value="'+x.id+'">'+safe(x.medicine_name)+'</option>').join("")}</select><label>Room</label><select id="muRoom">${rm.map(x=>'<option>'+safe(x.room_name)+'</option>').join("")}</select><label>Quantity</label><input id="muQty" type="number"><label>Date</label><input id="muDate" type="date" value="${today()}"><label>Notes</label><input id="muNotes"><button onclick="saveMedicineUsage()">Save Usage</button></div>
-<div class="card"><h3>Stock</h3>${m.map(x=>'<div class="item"><b>'+safe(x.medicine_name)+'</b> ('+safe(x.unit)+') · '+(stock[x.id]||0)+' available'+((stock[x.id]||0)<=Number(x.minimum_stock||0)?' <b class="notice">LOW STOCK</b>':'')+'</div>').join("")||"No medicines recorded."}</div>
-<div class="card"><h3>Purchase History</h3>${p.map(x=>'<div class="item">'+x.purchase_date+' · '+safe(x.medicines?.medicine_name)+' · '+x.quantity+' · '+money(x.total_cost)+'</div>').join("")}</div>
-<div class="card"><h3>Usage History</h3>${u.map(x=>'<div class="item">'+x.usage_date+' · '+safe(x.medicines?.medicine_name)+' · '+safe(x.rooms?.room_name)+' · '+x.quantity+'</div>').join("")}</div>`)}
-async function saveMedicinePurchase(){try{const name=val("mName"),q=num("mQty"),cost=num("mCost"),date=val("mDate");if(!name||q<=0||cost<0||!date)throw Error("Enter valid purchase.");let {data,error}=await supabaseClient.from("medicines").select("id").eq("medicine_name",name).maybeSingle();if(error)throw error;let id;if(data)id=data.id;else{const r=await supabaseClient.from("medicines").insert([{medicine_name:name,unit:val("mUnit"),minimum_stock:num("mMin"),category:val("mCat")}]).select("id").single();if(r.error)throw r.error;id=r.data.id}await insert("medicine_purchases",{medicine_id:id,quantity:q,total_cost:cost,purchase_date:date,supplier:val("mSupplier"),payment_method:val("mMethod")});msg("Medicine purchase saved.");medicines()}catch(e){msg(e.message)}}
+<div class="card"><h3>Medicine Usage</h3><label>Medicine</label><select id="muMedicine">${m.map(x=>'<option value="'+x.id+'">'+safe(x.medicine_name)+'</option>').join("")}</select><label>Room</label><select id="muRoom">${rm.map(x=>'<option>'+safe(x.room_name)+'</option>').join("")}</select><label>Quantity</label><input id="muQty" type="number"><label>Date</label><input id="muDate" type="date" value="${today()}"><label>Notes</label><input id="muNotes"><button onclick="saveMedicineUsa,name).maybeSingle();if(error)throw error;let id;if(data)id=data.id;else{const r=await supabaseClient.from("medicines").insert([{medicine_name:name,unit:val("mUnit"),minimum_stock:num("mMin"),category:val("mCat")}]).select("id").single();if(r.error)throw r.error;id=r.data.id}await insert("medicine_purchases",{medicine_id:id,quantity:q,total_cost:cost,purchase_date:date,supplier:val("mSupplier"),payment_method:val("mMethod")});msg("Medicine purchase saved.");medicines()}catch(e){msg(e.message)}}
 async function saveMedicineUsage(){try{const q=num("muQty"),id=val("muMedicine"),date=val("muDate");if(!id||q<=0||!date)throw Error("Enter valid usage.");const [p,u]=await Promise.all([rows("medicine_purchases","medicine_id,quantity"),rows("medicine_usage","medicine_id,quantity")]);const have=p.filter(x=>x.medicine_id===id).reduce((a,x)=>a+Number(x.quantity),0)-u.filter(x=>x.medicine_id===id).reduce((a,x)=>a+Number(x.quantity),0);if(q>have)throw Error("Insufficient stock. Available: "+have);await insert("medicine_usage",{medicine_id:id,room_id:await roomId(val("muRoom")),quantity:q,usage_date:date,notes:val("muNotes")});msg("Usage saved.");medicines()}catch(e){msg(e.message)}}
 async function staff(){const [s,a,adv,pay]=await Promise.all([rows("staff","*"),rows("attendance","*,staff(staff_name)"),rows("staff_advances","*,staff(staff_name)"),rows("salary_payments","*,staff(staff_name)")]);const options=s.map(x=>'<option value="'+x.id+'">'+safe(x.staff_name)+'</option>').join("");
 setContent(pageTitle("Staff Management")+`<div class="card"><h3>Register Staff</h3><label>Full Name</label><input id="sName"><label>Phone</label><input id="sPhone"><label>Joining Date</label><input id="sJoin" type="date" value="${today()}"><label>Position</label><input id="sJob"><label>Monthly Salary</label><input id="sSalary" type="number"><button onclick="saveStaff()">Register Staff</button></div>
