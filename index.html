@@ -45,6 +45,7 @@ label{font-weight:bold;font-size:14px}small{color:#68786d}.item{padding:11px 2px
 <button onclick="openPage('Staff',this)">Staff</button>
 <button onclick="openPage('Transport',this)">Transport</button>
 <button onclick="openPage('Customers',this)">Customers</button>
+ <button onclick="openPage('Suppliers',this)">Suppliers</button>
 <button onclick="openPage('Sales',this)">Sales</button>
 <button onclick="openPage('Payments',this)">Payments</button> <button onclick="openPage('Accounts',this)">Accounts Ledger</button>
 <button onclick="openPage('Reports',this)">Reports</button>
@@ -140,6 +141,7 @@ function openPage(page,button){
     Staff:staff,
     Transport:transport,
     Customers:customers,
+    Suppliers:suppliers,
     Sales:sales,
     Payments:payments,
     Accounts:accounts,
@@ -477,6 +479,49 @@ async function saveVehicle(){try{if(!val("vReg"))throw Error("Enter registration
 async function saveTransport(){try{const amount=num("trAmount");if(!val("trVehicle")||amount<0||!val("trDate"))throw Error("Enter valid transport record.");await insert("transport_records",{vehicle_id:val("trVehicle"),record_date:val("trDate"),record_type:val("trType"),amount,quantity:num("trQty"),payment_method:val("trMethod"),notes:val("trNotes")});msg("Transport record saved.");transport()}catch(e){msg(e.message)}}
 async function customers(){const [c,s,p]=await Promise.all([rows("customers","*"),rows("sales","id,customer_id,total_amount"),rows("payments","customer_id,amount")]);setContent(pageTitle("Customers")+`<div class="card"><h3>Register Customer</h3><label>Name</label><input id="cName"><label>Phone</label><input id="cPhone"><label>Address</label><input id="cAddress"><label>Customer Type</label><select id="cType"><option>Regular</option><option>Wholesale</option><option>Retail</option><option>Other</option></select><button onclick="saveCustomer()">Save Customer</button></div><div class="card"><h3>Customer List & Outstanding</h3>${c.map(x=>{const sold=s.filter(y=>y.customer_id===x.id).reduce((a,y)=>a+Number(y.total_amount||0),0),paid=p.filter(y=>y.customer_id===x.id).reduce((a,y)=>a+Number(y.amount||0),0);return '<div class="item"><b>'+safe(x.customer_name)+'</b><p>'+safe(x.phone)+' · '+safe(x.address)+'</p><p>Sales '+money(sold)+' · Payments '+money(paid)+' · Outstanding '+money(sold-paid)+'</p></div>'}).join("")||"No customers."}</div>`)}
 async function saveCustomer(){try{const n=val("cName");if(!n)throw Error("Enter customer name.");await insert("customers",{customer_name:n,phone:val("cPhone"),address:val("cAddress"),customer_type:val("cType")});msg("Customer saved.");customers()}catch(e){msg(e.message)}}
+async function suppliers(){
+  const list=await rows("suppliers","*");
+
+  setContent(pageTitle("Supplier Management")+`
+    <div class="card">
+      <h3>Register New Supplier</h3>
+      <label>Supplier Name</label>
+      <input id="supName">
+      <label>Phone Number</label>
+      <input id="supPhone">
+      <label>Address</label>
+      <input id="supAddress">
+      <button onclick="saveSupplier()">Save Supplier</button>
+    </div>
+    <div class="card">
+      <h3>Registered Suppliers</h3>
+      ${list.map(s=>`
+        <div class="item">
+          <b>${safe(s.supplier_name)}</b>
+          <p>${safe(s.phone||"No phone")} · ${safe(s.address||"")}</p>
+        </div>
+      `).join("")||"No suppliers registered yet."}
+    </div>
+  `);
+}
+
+async function saveSupplier(){
+  try{
+    const name=val("supName");
+    if(!name) throw Error("Enter supplier name.");
+
+    await insert("suppliers",{
+      supplier_name:name,
+      phone:val("supPhone"),
+      address:val("supAddress")
+    });
+
+    msg("Supplier registered successfully.");
+    suppliers();
+  }catch(e){
+    msg(e.message);
+  }
+}
 async function sales(){const [c,r]=await Promise.all([rows("customers","id,customer_name"),rows("rooms","room_name")]);setContent(pageTitle("Sales & Billing")+`<div class="card"><h3>New Sale</h3><label>Customer</label><select id="saleCustomer">${c.map(x=>'<option value="'+x.id+'">'+safe(x.customer_name)+'</option>').join("")}</select><label>Product Type</label><select id="saleProduct" onchange="saleUnitChanged()"><option>Broiler Chicken</option><option>Layer Chicken</option><option>Other</option></select><label>Room (optional)</label><select id="saleRoom"><option value="">Not specified</option>${r.map(x=>'<option>'+safe(x.room_name)+'</option>').join("")}</select><label id="saleQtyLabel">Total Weight (KG)</label><input id="saleQty" type="number" min="0.01"><label id="saleBirdLabel">Birds Sold (broiler only)</label><input id="saleBirds" type="number" min="0"><label>Rate per unit</label><input id="saleRate" type="number" min="0"><p id="saleCalc">Total: Rs. 0</p><label>Payment Status</label><select id="saleStatus" onchange="saleStatusChanged()"><option>Credit</option><option>Paid</option><option>Partial</option></select><label>Paid Now</label><input id="salePaid" type="number" value="0"><label>Payment Method</label><select id="saleMethod">${methods()}</select><label>Date</label><input id="saleDate" type="date" value="${today()}"><label>Notes</label><input id="saleNotes"><button onclick="saveSale()">Save Sale</button></div><div class="card"><h3>Recent Sales</h3><div id="salesList">Loading...</div></div>`);
  $("saleQty").addEventListener("input",saleCalc);$("saleRate").addEventListener("input",saleCalc);saleUnitChanged();await loadSales()}
 function saleUnitChanged(){const product=val("saleProduct");$("saleQtyLabel").textContent=product==="Layer Chicken"?"Number of Chickens (Pieces)":"Total Weight (KG)";$("saleBirdLabel").style.display=product==="Broiler Chicken"?"block":"none";$("saleBirds").style.display=product==="Broiler Chicken"?"block":"none";saleCalc()}
